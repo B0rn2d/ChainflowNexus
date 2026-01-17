@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gateway dApp - Ethers v6 Fix</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 2em auto; padding: 1em; line-height: 1.6; }
+        textarea { width: 100%; min-height: 100px; }
+        button { padding: 10px 15px; cursor: pointer; }
+        #response { background-color: #f0f0f0; padding: 1em; margin-top: 1em; white-space: pre-wrap; border-radius: 5px; }
+        #status { font-style: italic; color: #555; }
+    </style>
+</head>
+<body>
+    <h1>Gateway dApp - DeepSeek API (Ethers v6)</h1>
+    <p>Use your API Call Credits (NFTs) to interact with the DeepSeek AI.</p>
+
+    <button id="connectWallet">Connect Wallet</button>
+    <p id="walletStatus">Status: Not Connected</p>
+
+    <hr>
+
+    <div>
+        <label for="tokenId">API Pack Token ID:</label>
+        <input type="number" id="tokenId" value="1">
+    </div>
+    
+    <div>
+        <label for="prompt">Your Prompt:</label>  
+
+        <textarea id="prompt" placeholder="e.g., Write a short story about a robot who discovers music."></textarea>
+    </div>
+
+    <button id="submitPrompt" disabled>Submit to AI</button>
+
+    <h3>AI Response:</h3>
+    <div id="response">...</div>
+    <p id="status"></p>
+
+    <!-- 
+      *** CHANGE #1: Switched to Ethers.js v6 from a different CDN (jsDelivr) ***
+      This is the new, recommended way to include Ethers v6 in a browser.
+    -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.1/dist/ethers.umd.min.js"></script>
+
+    <script>
+        // The global object is still named 'ethers'
+        const { ethers } = window;
+
+        const connectWalletBtn = document.getElementById('connectWallet' );
+        const walletStatusEl = document.getElementById('walletStatus');
+        const submitPromptBtn = document.getElementById('submitPrompt');
+        const promptEl = document.getElementById('prompt');
+        const tokenIdEl = document.getElementById('tokenId');
+        const responseEl = document.getElementById('response');
+        const statusEl = document.getElementById('status');
+
+        const GATEWAY_API_URL = 'http://localhost:3000/api/deepseek';
+        const LOGIN_API = 'http://localhost:3000/api/login'
+        const GATEWAY_VERIFY_URL = 'http://localhost:3000/api/verify-token'
+
+        let provider;
+        let signer;
+        let userAddress;
+
+        window.addEventListener('load', async () => {
+            const token = localStorage.getItem('sessionToken');
+            if (!token) {
+                console.log("No session token found. User needs to log in.");
+                return; // 如果没有 token，直接退出
+            }
+
+            console.log("Found session token. Verifying with backend...");
+            statusEl.textContent = "Verifying previous session...";
+
+            try {
+                // 向后端发送请求以验证 token
+                const response = await fetch(GATEWAY_VERIFY_URL, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    // 后端确认 token 有效，并返回了用户信息
+                    userAddress = data.user.address; // 从后端返回的数据中设置全局用户地址
+
+                    // 更新 UI 到“已登录”状态
+                    walletStatusEl.textContent = `Logged in as: ${userAddress.substring(0, 6)}...${userAddress.substring(userAddress.length - 4)}`;
+                    submitPromptBtn.disabled = false;
+                    connectWalletBtn.textContent = 'Logged In';
+                    connectWalletBtn.disabled = true;
+                    statusEl.textContent = "Session restored successfully.";
+                    console.log("Session restored for address:", userAddress);
+                } else {
+                    // 后端确认 token 无效（例如过期）
+                    throw new Error(data.error || "Invalid session token.");
+                }
+            } catch (error) {
+                // 发生网络错误或 token 无效
+                console.error("Session verification failed:", error.message);
+                localStorage.removeItem('sessionToken'); // 从本地存储中清除无效的 token
+                statusEl.textContent = "Previous session expired. Please log in again.";
+            }
+        });
+
+        connectWalletBtn.addEventListener('click', async ( ) => {
+            if (typeof window.ethereum === 'undefined') {
+                alert('MetaMask is not installed or not active. Please install it and refresh the page.');
+                return;
+            }
+
+            try {
+                // *** CHANGE #2: Ethers v6 syntax for creating a provider ***
+                // 'new ethers.providers.Web3Provider' becomes 'new ethers.BrowserProvider'
+                provider = new ethers.BrowserProvider(window.ethereum);
+                
+                // *** CHANGE #3: Ethers v6 syntax for getting the signer ***
+                // 'provider.getSigner()' becomes 'await provider.getSigner()'
+                signer = await provider.getSigner();
+                userAddress = signer.address;
+                
+                // --- 核心改动：执行登录流程 ---
+                statusEl.textContent = "Please sign the login message in MetaMask...";
+                const message = `I am logging into Gateway dApp at timestamp: ${Date.now()}`;
+                const signature = await signer.signMessage(message);
+
+                // 发送签名到后端 /login
+                const loginResponse = await fetch(LOGIN_API, { // 修改 URL
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userAddress, signature, message })
+                });
+                const data = await loginResponse.json();
+
+                if (data.success && data.token) {
+                    // 登录成功，存储 Token
+                    localStorage.setItem('sessionToken', data.token);
+                    walletStatusEl.textContent = `Logged in: ${userAddress.substring(0, 6)}...`;
+                    submitPromptBtn.disabled = false;
+                    connectWalletBtn.textContent = 'Logged In';
+                    connectWalletBtn.disabled = true;
+                } else {
+                    throw new Error(data.error || "Login failed.");
+                }
+
+                // walletStatusEl.textContent = `Connected: ${userAddress.substring(0, 6)}...${userAddress.substring(userAddress.length - 4)}`;
+                // submitPromptBtn.disabled = false;
+                // connectWalletBtn.textContent = 'Connected';
+                // connectWalletBtn.disabled = true;
+            } catch (error) {
+                console.error("Failed to connect wallet:", error);
+                walletStatusEl.textContent = `Connection failed: ${error.message}`;
+            }
+        });
+
+        submitPromptBtn.addEventListener('click', async () => {
+            const token = localStorage.getItem('sessionToken');
+            if (!token) {
+                alert("You are not logged in. Please log in first.");
+                return;
+            }
+
+            const prompt = promptEl.value;
+            const tokenId = tokenIdEl.value;
+
+            if (!prompt || !tokenId) {
+                alert("Please enter a prompt and a Token ID.");
+                return;
+            }
+            // if (!signer) {
+            //     alert("Please connect your wallet first.");
+            //     return;
+            // }
+
+            statusEl.textContent = "✍️ Signing message with your wallet...";
+            responseEl.textContent = "...";
+
+            try {
+                // *** CHANGE #4: Ethers v6 syntax for signing a message ***
+                // The logic for creating the message hash is the same, but the signing method is more direct.
+                // Note: Ethers v6 automatically handles converting the string to bytes.
+                // const signature = await signer.signMessage(prompt);
+                
+                statusEl.textContent = "📡 Sending request to Gateway Node...";
+
+                const response = await fetch(GATEWAY_API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}` // 在请求头中带上 Token
+                    },
+                    body: JSON.stringify({
+                        // userAddress: userAddress,
+                        tokenId: tokenId,
+                        prompt: prompt,
+                        // signature: signature
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    responseEl.textContent = data.response;
+                    statusEl.textContent = "✅ Success! Your API call credit has been consumed on-chain.";
+                } else {
+                    throw new Error(data.error || "An unknown error occurred.");
+                }
+
+            } catch (error) {
+                console.error("API call failed:", error);
+                responseEl.textContent = `Error: ${error.message}`;
+                statusEl.textContent = "❌ Failed to get AI response.";
+            }
+        });
+    </script>
+</body>
+</html>
