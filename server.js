@@ -5,7 +5,7 @@ const path = require('path');
 
 const server = http.createServer((req, res) => {
   // 将请求路径转换为本地文件路径
-  let filePath = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+  let filePath = path.join(__dirname, req.url === '/' ? 'marketplace.html' : req.url);
 
   // 简单防止路径穿越（安全）
   if (!filePath.startsWith(__dirname + path.sep)) {

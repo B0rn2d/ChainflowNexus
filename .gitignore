@@ -1,2 +1,5 @@
 # 忽略环境变量文件
-.env
+backend/.env
+node_modules/
+package.json
+package-lock.json

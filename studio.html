@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>My Studio - APINexus</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: { "primary": "#740df2", "background-dark": "#0a0a0c" },
+                    fontFamily: { "display": ["Space Grotesk", "sans-serif"], "sans": ["Noto Sans", "sans-serif"] },
+                    borderRadius: { "lg": "1rem", "xl": "1.5rem" },
+                },
+            },
+        }
+    </script>
+    <style>
+        .glassmorphism { backdrop-filter: blur(12px ); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(116, 13, 242, 0.2); }
+        .circuit-pattern { background-image: radial-gradient(#740df2 0.5px, transparent 0.5px); background-size: 24px 24px; opacity: 0.05; }
+        .executor-glow { box-shadow: 0 0 25px rgba(116, 13, 242, 0.3); }
+    </style>
+</head>
+<body class="bg-background-dark font-display text-white min-h-screen relative overflow-x-hidden">
+<!-- Background Patterns -->
+<div class="fixed inset-0 pointer-events-none circuit-pattern"></div>
+<div class="fixed top-[-10%] right-[-10%] w-[500px] h-[500px] bg-primary/20 blur-[120px] rounded-full"></div>
+<div class="fixed bottom-[-10%] left-[-10%] w-[400px] h-[400px] bg-primary/10 blur-[100px] rounded-full"></div>
+
+<div class="relative flex h-auto min-h-screen w-full flex-col">
+    <!-- Top Navigation Bar -->
+    <header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-white/10 px-10 py-3 bg-background-dark/50 backdrop-blur-md sticky top-0 z-50">
+        <div class="flex items-center gap-8">
+            <div class="flex items-center gap-4 text-white">
+                <div class="size-8 bg-primary rounded-lg flex items-center justify-center shadow-[0_0_15px_rgba(116,13,242,0.5)]">
+                    <span class="material-symbols-outlined text-white text-xl">hub</span>
+                </div>
+                <h2 class="text-white text-xl font-bold leading-tight tracking-[-0.015em]">APINexus</h2>
+            </div>
+            <nav class="flex items-center gap-9">
+                <a class="text-[#a99cba] hover:text-white transition-colors text-sm font-medium leading-normal" href="marketplace.html">Marketplace</a>
+                <a class="text-white text-sm font-medium leading-normal relative py-1" href="studio.html">
+                    My Studio
+                    <span class="absolute bottom-0 left-0 w-full h-[2px] bg-primary shadow-[0_0_8px_#740df2]"></span>
+                </a>
+            </nav>
+        </div>
+        <div class="flex flex-1 justify-end gap-6 items-center">
+            <button id="connectWalletBtn" class="flex min-w-[120px] cursor-pointer items-center justify-center overflow-hidden rounded-xl h-10 px-4 bg-primary hover:bg-primary/90 transition-all text-white text-sm font-bold shadow-[0_4px_15px_rgba(116,13,242,0.4)]">
+                <span class="truncate">Connect Wallet</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="px-10 py-8 flex flex-col gap-8 max-w-[1440px] mx-auto w-full">
+        <!-- Page Heading -->
+        <div class="flex flex-wrap justify-between items-end gap-3 px-4">
+            <div class="flex flex-col gap-2">
+                <p class="text-white text-4xl font-black leading-tight tracking-tight">My Studio</p>
+                <p class="text-[#a99cba] text-lg font-normal max-w-xl">Manage and execute your decentralized API packs directly from your wallet.</p>
+            </div>
+        </div>
+        
+        <!-- Main Content Area with Modal Overlay Simulation -->
+        <div class="relative min-h-[600px] flex flex-col">
+            <!-- Background Grid (Owned API Packs) -->
+            <div id="studio-grid-background" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 p-4 transition-opacity">
+                <!-- DYNAMIC CONTENT WILL BE INJECTED HERE -->
+                <p class="text-white/60 col-span-full text-center">Please connect your wallet to view your API packs.</p>
+            </div>
+            <!-- Centered Executor Panel -->
+            <div id="executor-container" class="absolute inset-0 flex items-center justify-center z-40 p-6" style="display: none;">
+                <!-- EXECUTOR WILL BE INJECTED HERE -->
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Status Toast -->
+<div id="status-toast" class="fixed bottom-5 right-5 bg-[#181022]/80 backdrop-blur-md text-white px-6 py-3 rounded-xl border border-primary/30 shadow-[0_0_20px_rgba(116,13,242,0.2)] transition-all translate-y-20 opacity-0">
+    <p id="status-message">Status message here</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.1/dist/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<script>
+    // --- CONFIGURATION ---
+    // const GATEWAY_API_URL = 'http://localhost:3000/api/call';
+    // const GATEWAY_LOGIN_URL = 'http://localhost:3000/api/login';
+    // const GATEWAY_VERIFY_URL = 'http://localhost:3000/api/verify-token';
+    // const CONTRACT_ADDRESS = "0x40F09E7cA7dC26578C7bc104AFDDB77eA7fd9A43"; // <-- IMPORTANT: REPLACE THIS
+    // const contractABI is loaded from contractABI.js
+
+    // --- DOM ELEMENTS ---
+    const connectWalletBtn = document.getElementById('connectWalletBtn' );
+    const studioGridBg = document.getElementById('studio-grid-background');
+    const executorContainer = document.getElementById('executor-container');
+
+    // --- STATE ---
+    let provider, signer, userAddress, contract;
+
+    // --- UI & RENDER FUNCTIONS ---
+    function showToast(message, duration = 4000) {
+        const toast = document.getElementById('status-toast');
+        const msgEl = document.getElementById('status-message');
+        msgEl.textContent = message;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        setTimeout(() => {
+            toast.classList.add('translate-y-20', 'opacity-0');
+        }, duration);
+    }
+
+    function renderStudioCard(listing, balance, isExecutorOpen) {
+        const opacityClass = isExecutorOpen ? 'opacity-30 grayscale pointer-events-none' : 'opacity-100';
+        return `
+            <div class="glassmorphism rounded-xl p-4 flex flex-col gap-4 bg-white/5 cursor-pointer ${opacityClass}" onclick="showExecutor(${listing.tokenId}, '${listing.name}')">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-white text-lg font-bold">${listing.name}</p>
+                        <p class="text-[#a99cba]">${listing.description}</p>
+                        <p class="text-[#a99cba] text-xs">Balance: <span class="font-bold text-white">${balance.toString()} calls</span></p>
+                    </div>
+                    <span class="bg-green-500/20 text-green-400 text-[10px] px-2 py-1 rounded-full font-bold">OWNED</span>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderExecutor(listing) {
+        return `
+            <div class="glassmorphism rounded-2xl w-full max-w-4xl bg-[#120b1d]/90 executor-glow flex flex-col overflow-hidden border border-primary/40">
+                <div class="flex items-center justify-between px-8 py-5 border-b border-white/10 bg-white/5">
+                    <div class="flex items-center gap-4">
+                        <div class="size-10 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/50">
+                            <span class="material-symbols-outlined text-primary">terminal</span>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-white leading-none">Executor: ${listing.name}</h3>
+                        </div>
+                    </div>
+                    <button class="text-[#a99cba] hover:text-white" onclick="hideExecutor()">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                <div class="flex-1 p-8 flex flex-col gap-6">
+                    <div class="flex flex-col gap-3">
+                        <label class="text-sm font-bold text-[#a99cba] uppercase tracking-wider">Parameters Input</label>
+                        <textarea id="prompt-input" class="w-full h-32 bg-background-dark/80 rounded-xl border border-white/10 focus:border-primary focus:ring-1 focus:ring-primary/50 transition-all text-white p-4 font-sans text-base resize-none" placeholder="Enter your prompt..."></textarea>
+                    </div>
+                    <div class="flex justify-center">
+                        <button id="submit-prompt-btn" class="px-10 py-4 bg-gradient-to-r from-primary to-[#9d50ff] rounded-xl text-white font-black text-lg shadow-[0_8px_25px_rgba(116,13,242,0.4)] hover:scale-[1.02] transition-transform active:scale-95 flex items-center gap-3">
+                            <span class="material-symbols-outlined">auto_awesome</span>
+                            SUBMIT
+                        </button>
+                    </div>
+                    <div class="flex flex-col gap-3">
+                        <label class="text-sm font-bold text-[#a99cba] uppercase tracking-wider">Execution Output</label>
+                        <div id="response-output" class="w-full min-h-[150px] bg-[#050507] rounded-xl border border-white/10 p-5 font-mono text-sm leading-relaxed overflow-auto">
+                            <p class="text-green-400"># Awaiting execution...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // --- WEB3 & APP LOGIC ---
+    async function onLoginSuccess(address) {
+        userAddress = address;
+        provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, contractABI, signer);
+
+        connectWalletBtn.textContent = `${userAddress.substring(0, 6)}...${userAddress.substring(userAddress.length - 4)}`;
+        connectWalletBtn.disabled = true;
+        
+        await loadStudio();
+    }
+
+    async function loadStudio(isExecutorOpen = false) {
+        studioGridBg.innerHTML = '<p class="text-white/60 col-span-full text-center">Loading your studio...</p>';
+        try {
+            const tokenIds = await contract.getAllListedTokenIds();
+            const balancePromises = tokenIds.map(id => contract.balanceOf(userAddress, id));
+            const balances = await Promise.all(balancePromises);
+            
+            const listingPromises = tokenIds.map(id => contract.listings(id));
+            const listings = await Promise.all(listingPromises);
+
+            let itemsHTML = '';
+            let hasItems = false;
+            for (let i = 0; i < tokenIds.length; i++) {
+                if (balances[i] > 0) {
+                    hasItems = true;
+                    const listingWithId = { ...listings[i], tokenId: tokenIds[i] };
+                    itemsHTML += renderStudioCard(listings[i], balances[i], isExecutorOpen);
+                }
+            }
+            studioGridBg.innerHTML = hasItems ? itemsHTML : '<p class="text-white/60 col-span-full text-center">You do not own any API packs. Visit the Marketplace to buy one!</p>';
+        } catch (error) {
+            console.error("Failed to load studio:", error);
+            studioGridBg.innerHTML = '<p class="text-red-400 col-span-full text-center">Could not load your packs.</p>';
+        }
+    }
+
+    async function showExecutor(tokenId, name) {
+        const listing = await contract.listings(tokenId);
+        executorContainer.innerHTML = renderExecutor({ ...listing, tokenId, name });
+        executorContainer.style.display = 'flex';
+        loadStudio(true); // Reload studio with background dimmed
+
+        const submitBtn = document.getElementById('submit-prompt-btn');
+        submitBtn.addEventListener('click', () => executeApiCall(tokenId));
+    }
+
+    function hideExecutor() {
+        executorContainer.style.display = 'none';
+        executorContainer.innerHTML = '';
+        loadStudio(false); // Reload studio with background undimmed
+    }
+
+    async function executeApiCall(tokenId) {
+        const submitBtn = document.getElementById('submit-prompt-btn');
+        const prompt = document.getElementById('prompt-input').value;
+        const responseOutput = document.getElementById('response-output');
+        const token = localStorage.getItem('sessionToken');
+
+        if (!prompt || !token) {
+            showToast("Please enter a prompt.", 3000);
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="material-symbols-outlined animate-spin">sync</span> EXECUTING...`;
+        responseOutput.innerHTML = `<p class="text-yellow-400"># Sending request to Gateway Node...</p>`;
+
+        try {
+            const response = await fetch(GATEWAY_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ tokenId, prompt })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'API call failed.');
+            
+            responseOutput.innerHTML = `<p class="text-green-400"># Execution successful. Response received:</p><pre class="mt-2 text-white">${JSON.stringify(data.response)}</pre>`;
+            showToast("Response received!", 3000);
+            loadStudio(true); // Refresh balance
+        } catch (error) {
+            console.error("API call failed:", error);
+            showToast(`Error: ${error.message}`, 5000);
+            responseOutput.innerHTML = `<p class="text-red-400"># Execution failed:</p><p class="mt-2 text-white/70">${error.message}</p>`;
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = `<span class="material-symbols-outlined">auto_awesome</span> SUBMIT TO AI`;
+        }
+    }
+
+    async function init() {
+        const token = localStorage.getItem('sessionToken');
+        if (token) {
+            try {
+                const response = await fetch(GATEWAY_VERIFY_URL, { headers: { 'Authorization': `Bearer ${token}` } });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success) await onLoginSuccess(data.user.address);
+                    else {
+                        localStorage.removeItem('sessionToken');
+                        showToast("Session expired. Please connect wallet.", 3000);
+                    }
+                } else localStorage.removeItem('sessionToken');
+            } catch { localStorage.removeItem('sessionToken'); }
+        } else {
+            studioGridBg.innerHTML = '<p class="text-white/60 col-span-full text-center">Please connect your wallet to view your API packs.</p>';
+        }
+
+        connectWalletBtn.addEventListener('click', async () => {
+            if (userAddress) return; // Already connected
+            if (typeof window.ethereum === 'undefined') return alert('MetaMask is not installed.');
+            try {
+                const tempProvider = new ethers.BrowserProvider(window.ethereum);
+                const tempSigner = await tempProvider.getSigner();
+                const address = tempSigner.address;
+                
+                showToast("Please sign the login message in MetaMask...");
+                const message = `I am logging into Gateway at timestamp: ${Date.now()}`;
+                const signature = await tempSigner.signMessage(message);
+
+                const loginResponse = await fetch(GATEWAY_LOGIN_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userAddress: address, signature, message })
+                });
+                const data = await loginResponse.json();
+
+                if (data.success && data.token) {
+                    localStorage.setItem('sessionToken', data.token);
+                    await onLoginSuccess(address);
+                } else { throw new Error(data.error || "Login failed."); }
+            } catch (error) {
+                console.error("Login failed:", error);
+                showToast(`Login failed: ${error.message}`, 5000);
+            }
+        });
+    }
+
+    init();
+</script>
+</body>
+</html>
